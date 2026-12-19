@@ -93,10 +93,7 @@ namespace Cthangover.Mods.ScenarioStudio
             if (sourceCheckRemaining <= 0)
             {
                 sourceCheckRemaining = .25;
-                if (IsCurrentRunning)
-                {
-                    _ = HasSourceProjection;
-                }
+                Debugger.RefreshProjection();
             }
         }
 

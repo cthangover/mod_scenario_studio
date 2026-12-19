@@ -26,6 +26,7 @@ namespace Cthangover.Mods.ScenarioStudio
         private readonly Dictionary<string, HashSet<int>> _breakpoints = new();
         private readonly HashSet<int> _executed = new();
         private int _allowOnce;
+        private ulong _dialogBoxId;
 
         /// <summary>The scenario event the debugger last saw run.</summary>
         public ScenarioEvent Event { get; private set; }
@@ -52,6 +53,7 @@ namespace Cthangover.Mods.ScenarioStudio
             if (runtime.DialogBox == null || runtime.DialogBox.Locker is not ScenarioEvent scenario)
                 return false;
 
+            _dialogBoxId = runtime.DialogBox.GetInstanceId();
             if (scenario != Event || Projection == null || !Projection.OwnsQueue(runtime.Dialog?.Queue))
             {
                 Event = scenario;
@@ -164,6 +166,7 @@ namespace Cthangover.Mods.ScenarioStudio
         /// <summary>Forgets the current event, e.g. before restarting it.</summary>
         public void Reset()
         {
+            _dialogBoxId = 0;
             Event = null;
             Projection = null;
             HeldLine = 0;
@@ -189,6 +192,22 @@ namespace Cthangover.Mods.ScenarioStudio
             HeldLine = 0;
             _allowOnce = 1;
             box.Resume();
+        }
+
+        /// <summary>
+        /// Poll only the dialog that supplied the running queue. An instance id lets a scene
+        /// release its box without a retained reference or a recursive search through the world.
+        /// </summary>
+        internal void RefreshProjection()
+        {
+            if (_dialogBoxId == 0 || Projection?.IsUsable != true || !Godot.GodotObject.IsInstanceValid(Event))
+                return;
+
+            if (Godot.GodotObject.InstanceFromId(_dialogBoxId) is DialogBox box
+                && box.IsInsideTree() && box.IsRunning && box.Locker == Event)
+            {
+                IsProjectionCurrent(Event, box.Runtime.Dialog?.Queue);
+            }
         }
 
         /// <summary>Checks source and actual queue identity; a stale snapshot never silently rebinds to a moving provider.</summary>
